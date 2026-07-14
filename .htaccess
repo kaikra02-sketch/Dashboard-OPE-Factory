@@ -1,0 +1,16 @@
+Header add Content-Security-Policy "upgrade-insecure-requests"
+#REWRITE index.php
+#START USING REWRITE ENGINE
+RewriteEngine On
+ 
+#REWRITE CONDITON
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+ 
+#WHEN YOU FOUND index.php IT WILL REWRITE To / AUTOMATICALLY
+RewriteRule .* index.php/$0 [PT,L]
+
+php_value upload_max_filesize 64M
+php_value post_max_size 64M
+php_value max_execution_time 300
+php_value max_input_time 300

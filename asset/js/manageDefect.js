@@ -1,0 +1,378 @@
+$(document).ready(function () {
+    localStorage.clear();
+    $(".wrapper").attr('style', 'display:none');
+    var tblDefectByLine = $('#tblDefectByLine').DataTable({
+        "ajax": {
+            "type": "POST",
+            "url": "../master/selDefectLineDetail",
+            "data": function (d) {
+                d.selDepartment = $("#selDepartment").val();
+                d.selLineCode = $("#selLineCode").val();
+            },
+            beforeSend: function () {
+                $(".wrapper").attr('style', 'display');
+            },
+            error: function (request, status, error) {
+                alert("Error");
+            },
+            complete: function () {
+                $(".wrapper").attr('style', 'display:none');
+            },
+        },
+        "columns": [{
+            "data": "sec_name"
+        },
+        {
+            "data": "line_cd"
+        },
+        {
+            "data": "enable",
+            "render": function (data, type, row, meta) {
+
+                if (type === 'display') {
+                    if (row.enable === '1') {
+                        data_enable = "Enable";
+                        style = "padding: 7px 31px;border-radius: 5px;border: none;background: #1ECD97;color: #ffffff;cursor:unset;font-weight: 500;text-transform: unset;transition: background 0.4s ease-in-out;";
+                    } else if (row.enable === '0') {
+                        data_enable = "Disable";
+                        style = "padding: 7px 31px;border-radius: 5px;border: none;background: #d25d5d;color: white;cursor:unset ;font-weight: 500; text-transform: unset;transition: background 0.4s ease-in-out;";
+                    }
+                    data = '<button style="' + style + '">' + data_enable + '</button>'
+                }
+                return data;
+            }
+        },
+        {
+            "data": "fullname"
+        },
+        {
+            "data": "updated_by",
+            "render": function (data, type, row, meta) {
+                console.log(data);
+                if (type === 'display') {
+                    if (row.enable === '0') {
+                        data = '<button type="button" class="btn btn-icon btn-secondary" onclick="changeStatusEnableDefectLine(' + row.line_id + ')"><span class="tf-icons bx bx-rotate-right"></span></button>';
+                    } else if (row.enable === '1') {
+                        data = '<button type="button" class="btn btn-icon btn-primary" onclick="changeStatusDisableDefectLine(' + row.line_id + ')"><span class="tf-icons bx bx bx-key"></span></button>';
+                        data += '<button type="button" class="btn btn-icon btn-warning" data-bs-toggle="modal" data-bs-target="#mdlChangeDefectLine" onclick = chnageDefectLine(' + row.line_id + '); style="margin-left: 5px;"><span class="tf-icons bx bx bxs-edit-alt" ></span></button>';
+                    }
+
+                }
+                return data;
+            }
+        },
+        ],
+        "columnDefs": [
+            {
+                targets: 3,
+                responsivePriority: 4,
+                render: function (data, type, full, meta) {
+                    var $user_img = full['sa_username'],
+                        $name = full['sa_username'],
+                        $post = full['fullname'];
+                    if ($user_img) {
+                        // For Avatar image
+                        var $output = '<img src="../asset/img_emp/' + $user_img + '.jpg" onerror="this.onerror=null; this.src="../asset/img_emp/login.png" alt="Avatar" class="rounded-circle">';
+                    } else {
+                        // For Avatar badge
+                        var stateNum = Math.floor(Math.random() * 6);
+                        var states = ['success', 'danger', 'warning', 'info', 'dark', 'primary', 'secondary'];
+                        var $state = states[stateNum],
+                            $name = full['fullname'],
+                            $initials = $name.match(/\b\w/g) || [];
+                        $initials = (($initials.shift() || '') + ($initials.pop() || '')).toUpperCase();
+                        $output = '<span class="avatar-initial rounded-circle bg-label-' + $state + '">' + $initials + '</span>';
+                    }
+                    // Creates full output for row
+                    var $row_output =
+                        '<div class="d-flex justify-content-start align-items-center" style="margin-left: 20px;">' +
+                        '<div class="avatar-wrapper">' +
+                        '<div class="avatar me-2">' +
+                        $output +
+                        '</div>' +
+                        '</div>' +
+                        '<div class="d-flex flex-column">' +
+                        '<span class="emp_name text-truncate">' +
+                        $name +
+                        '</span>' +
+                        '<small class="emp_post text-truncate text-muted">' +
+                        $post +
+                        '</small>' +
+                        '</div>' +
+                        '</div>';
+                    return $row_output;
+                }
+            },
+        ],
+    });
+    $('select[name="selDepartment"]').on('change', function () {
+        var depCD = $(this).val();
+        $.ajax({
+            type: "POST",
+            url: "../master/lineSelect",
+            data: {
+                data: depCD
+            },
+            dataType: 'json',
+            success: function (data) {
+                $('select[name="selLineCode"]').empty();
+                $('select[name="selLineCode"]').append('<option selected value="All">All</option>');
+                $.each(data, function (key, value) {
+                    $('select[name="selLineCode"]').append('<option value="' + value.line_cd + '">' + value.line_cd + '</option>');
+                });
+            }
+        });
+    });
+    $(function () {
+        $("#selAll").click(function () {
+            $('.case').attr('checked', this.checked);
+        });
+        $(".case").click(function () {
+            if ($(".case").length == $(".case:checked").length) {
+                $("#selAll").attr("checked", "checked");
+            } else {
+                $("#selAll").removeAttr("checked");
+            }
+        });
+    });
+});
+function toggle(source) {
+    var checkboxes = document.querySelectorAll('input[type="checkbox"]');
+    for (var i = 0; i < checkboxes.length; i++) {
+        if (checkboxes[i] != source)
+            checkboxes[i].checked = source.checked;
+    }
+}
+$('#btnSearchLineByDefect').click(function (e) {
+    // alert($("#selDepartment").val());
+    $('#tblDefectByLine').DataTable().clear().draw();
+    $('#tblDefectByLine').DataTable().ajax.reload();
+    return false;
+});
+function changeStatusEnableDefectLine(idLine) {
+    var idLine = idLine;
+    Swal.fire({
+        title: 'Are you sure?',
+        text: "Do you want to enable defect group!",
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#3085d6',
+        cancelButtonColor: '#d33',
+        confirmButtonText: 'Yes, enable it!',
+        customClass: {
+            confirmButton: 'btn btn-primary me-1',
+            cancelButton: 'btn btn-label-secondary'
+        },
+        buttonsStyling: false
+    }).then((result) => {
+        if (result.value) {
+            $.ajax({
+                type: "POST",
+                url: "../master/changeStatusEnableDefectLine",
+                data: {
+                    data: idLine
+                },
+                beforeSend: function () {
+                    $(".wrapper").attr('style', 'display');
+                },
+                error: function (request, status, error) {
+                    alert("Error");
+                },
+                complete: function () {
+                    $(".wrapper").attr('style', 'display:none');
+                },
+                success: function (data) {
+                    Swal.fire({
+                        icon: 'success',
+                        title: 'Successfully!',
+                        text: 'Your data has been updated.',
+                        customClass: {
+                            confirmButton: 'btn btn-success'
+                        }
+                    });
+                    $("#tblDefectByLine").DataTable().ajax.reload(null, false);
+                }
+            });
+        } else if (result.dismiss === Swal.DismissReason.cancel) {
+            Swal.fire({
+                title: 'Cancelled',
+                text: 'Your data has not been updated.',
+                icon: 'error',
+                customClass: {
+                    confirmButton: 'btn btn-success'
+                }
+            });
+        }
+    })
+}
+function changeStatusDisableDefectLine(idLine) {
+    var idLine = idLine;
+    Swal.fire({
+        title: 'Are you sure?',
+        text: "Do you want to disable defect group!",
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#3085d6',
+        cancelButtonColor: '#d33',
+        confirmButtonText: 'Yes, disable it!',
+        customClass: {
+            confirmButton: 'btn btn-primary me-1',
+            cancelButton: 'btn btn-label-secondary'
+        },
+        buttonsStyling: false
+    }).then((result) => {
+        if (result.value) {
+            $.ajax({
+                type: "POST",
+                url: "../master/changeStatusDisableDefectLine",
+                data: {
+                    data: idLine
+                },
+                beforeSend: function () {
+                    $(".wrapper").attr('style', 'display');
+                },
+                error: function (request, status, error) {
+                    alert("Error");
+                },
+                complete: function () {
+                    $(".wrapper").attr('style', 'display:none');
+                },
+                success: function (data) {
+                    Swal.fire({
+                        icon: 'success',
+                        title: 'Successfully!',
+                        text: 'Your data has been updated.',
+                        customClass: {
+                            confirmButton: 'btn btn-success'
+                        }
+                    });
+                    $("#tblDefectByLine").DataTable().ajax.reload(null, false);
+                }
+            });
+        } else if (result.dismiss === Swal.DismissReason.cancel) {
+            Swal.fire({
+                title: 'Cancelled',
+                text: 'Your data has not been updated.',
+                icon: 'error',
+                customClass: {
+                    confirmButton: 'btn btn-success'
+                }
+            });
+        }
+    })
+}
+function chnageDefectLine(idLine) {
+    var idLine = idLine;
+    // alert(idLine);
+    var row = "";
+    $.ajax({
+        type: "POST",
+        url: "../master/selDefectAll",
+        data: {
+            data: idLine
+        },
+        dataType: 'json',
+        cache: false,
+        beforeSend: function () {
+            $(".wrapper").attr('style', 'display');
+        },
+        error: function (request, status, error) {
+            alert("Error");
+        },
+        success: function (data) {
+            $.ajax({
+                type: "POST",
+                url: "../master/selCheckDefectLine",
+                data: {
+                    data: idLine
+                },
+                dataType: 'json',
+                cache: false,
+                complete: function () {
+                    $(".wrapper").attr('style', 'display:none');
+                },
+                success: function (data1) {
+                    $.each(data, function (key, value) {
+                        check = "";
+                        $.each(data1, function (key, valueCheckDefectLine) {
+                            if (valueCheckDefectLine.def_id == value.def_id) {
+                                check = "checked";
+                            }
+                            $("#shwLine").html('<span id="shwLineCode" style="color:#313735;">' + valueCheckDefectLine.line_cd + '</span>');
+                            $("#inpDefectLine").html('<input type="text" id="inpDefectLineCode" name="inpDefectLineCode"  value=' + valueCheckDefectLine.line_id + '>' + valueCheckDefectLine.line_id + '>');
+                        })
+                        row += "<div class='col-md-3' style='padding:2.5px;'>"
+                        row += "<input type='checkbox' class='form-check-input'  value=" + value.def_id + " name='id[]' id='id' " + check + "> " + value.def_cd + " : " + value.defect_name_con + ""
+                        row += "</div>";
+                    });
+                    $("#shwDefect").html(row);
+                }
+            })
+        }
+    })
+}
+function changeDefectLineDetail() {
+    // alert($("#frmDataDefectLine").serialize());
+    if ($("#id").val() == "") {
+        Swal.fire({
+            icon: 'warning',
+            title: 'Unsuccessful!',
+            text: 'Please select defect code.',
+        })
+    } else {
+        Swal.fire({
+            title: 'Are you sure?',
+            text: "Do you want to change defect line!",
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#3085d6',
+            cancelButtonColor: '#d33',
+            confirmButtonText: 'Yes, updated it!',
+            customClass: {
+                confirmButton: 'btn btn-primary me-1',
+                cancelButton: 'btn btn-label-secondary'
+            },
+            buttonsStyling: false
+        }).then((result) => {
+            if (result.value) {
+                $.ajax({
+                    type: "POST",
+                    url: "../master/changeDefectLineDetail",
+                    data: $("#frmDataDefectLine").serialize(),
+                    beforeSend: function () {
+                        $(".wrapper").attr('style', 'display');
+                    },
+                    error: function (request, status, error) {
+                        alert("Error");
+                    },
+                    complete: function () {
+                        $(".wrapper").attr('style', 'display:none');
+                    },
+                    success: function (data) {
+                        if (data == 1) {
+                            Swal.fire({
+                                icon: 'success',
+                                title: 'Successfully!',
+                                text: 'Your data has been updated.',
+                                customClass: {
+                                    confirmButton: 'btn btn-success'
+                                }
+                            });
+                            // $('#Modal_edit_per').modal('hide');
+                            $("#tblDefectByLine").DataTable().ajax.reload(null, false);
+                        }
+                    }
+                });
+            } else if (result.dismiss === Swal.DismissReason.cancel) {
+                Swal.fire({
+                    title: 'Cancelled',
+                    text: 'Your data has not been updated.',
+                    icon: 'error',
+                    customClass: {
+                        confirmButton: 'btn btn-success'
+                    }
+                });
+            }
+        })
+    }
+}
